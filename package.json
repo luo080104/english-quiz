@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "npm run build:bank && tsc --noEmit && vite build",
     "preview": "vite preview --host",
+    "test": "node scripts/test-cram.mjs",
     "build:bank": "node scripts/build-english-bank.mjs"
   },
   "devDependencies": {

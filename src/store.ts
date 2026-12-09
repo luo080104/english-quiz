@@ -25,6 +25,7 @@ export interface WrongbookEntry {
   lastWrongAt: number;
   wrongCount: number;
   correctAfterWrong: number;
+  needsCorrection?: boolean; // Absent in older v1 backups.
   mastered: boolean;
 }
 
@@ -118,6 +119,18 @@ export function switchBank(bankId: string, bankVersion: number): boolean {
   return true;
 }
 
+function restoreWrongbook(saved: AppState): AppState["wrongbook"] {
+  const entries = saved.wrongbook || {};
+  for (const [id, entry] of Object.entries(entries)) {
+    if (!entry || typeof entry !== "object" || typeof entry.needsCorrection === "boolean") continue;
+    const last = saved.practice?.records?.[id];
+    // Equal times or an unscored last answer cannot establish the order.
+    entry.needsCorrection = !(entry.correctAfterWrong > 0 && last?.lastCorrect === true
+      && last.lastPracticedAt > entry.lastWrongAt);
+  }
+  return entries;
+}
+
 export function loadState(): AppState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -129,7 +142,7 @@ export function loadState(): AppState {
       ...base,
       ...parsed,
       practice: { ...base.practice, ...(parsed.practice || {}) },
-      wrongbook: parsed.wrongbook || {},
+      wrongbook: restoreWrongbook(parsed),
       exams: parsed.exams || [],
       archivedBanks: parsed.archivedBanks || {},
       archivedWrong: parsed.archivedWrong || [],
@@ -208,7 +221,7 @@ export function ensureRecord(questionId: string): QuestionRecord {
 
 /**
  * Record a practice answer. Historical wrongs are never erased: a later
- * correct answer only increments correctAfterWrong / may set mastered.
+ * correct answer resolves the current mistake and increments the lifetime count.
  */
 export function recordPracticeAnswer(
   questionId: string,
@@ -225,6 +238,7 @@ export function recordPracticeAnswer(
     r.correctCount += 1;
     if (s.wrongbook[questionId]) {
       s.wrongbook[questionId].correctAfterWrong += 1;
+      s.wrongbook[questionId].needsCorrection = false;
     }
   } else if (correct === false) {
     r.wrongCount += 1;
@@ -234,6 +248,7 @@ export function recordPracticeAnswer(
     if (wb) {
       wb.lastWrongAt = nowMs();
       wb.wrongCount += 1;
+      wb.needsCorrection = true;
     } else {
       s.wrongbook[questionId] = {
         questionId,
@@ -241,6 +256,7 @@ export function recordPracticeAnswer(
         lastWrongAt: nowMs(),
         wrongCount: 1,
         correctAfterWrong: 0,
+        needsCorrection: true,
         mastered: false,
       };
     }
@@ -250,8 +266,7 @@ export function recordPracticeAnswer(
 
 /**
  * Merge question ids into the wrongbook (used for paper-book mistakes imported
- * in bulk). Existing entries are left untouched so re-importing is idempotent;
- * archived items are re-activated.
+ * in bulk). Re-open existing mistakes without incrementing their lifetime counts.
  */
 export function addWrongQuestionIds(ids: string[]): { added: number; existed: number } {
   const s = state();
@@ -263,6 +278,7 @@ export function addWrongQuestionIds(ids: string[]): { added: number; existed: nu
     const wb = s.wrongbook[id];
     if (wb) {
       wb.lastWrongAt = t;
+      wb.needsCorrection = true;
       existed += 1;
     } else {
       s.wrongbook[id] = {
@@ -271,6 +287,7 @@ export function addWrongQuestionIds(ids: string[]): { added: number; existed: nu
         lastWrongAt: t,
         wrongCount: 1,
         correctAfterWrong: 0,
+        needsCorrection: true,
         mastered: false,
       };
       added += 1;
@@ -307,6 +324,7 @@ export function archiveWrong(questionId: string): void {
 
 export function unarchiveWrong(questionId: string): void {
   const s = state();
+  if (s.wrongbook[questionId]) s.wrongbook[questionId].needsCorrection = true;
   s.archivedWrong = s.archivedWrong.filter((x) => x !== questionId);
   persist();
 }
@@ -384,7 +402,7 @@ export function importBackup(text: string): ImportResult {
       ...emptyState(),
       ...incoming,
       practice: { ...emptyState().practice, ...(incoming.practice || {}) },
-      wrongbook: incoming.wrongbook || {},
+      wrongbook: restoreWrongbook(incoming),
       exams: incoming.exams || [],
       archivedBanks: incoming.archivedBanks || {},
       archivedWrong: incoming.archivedWrong || [],

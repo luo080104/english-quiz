@@ -1,5 +1,5 @@
 ﻿import { getBank, byId } from "./bank";
-import { state } from "./store";
+import { activeWrongIds, state } from "./store";
 import type { Question } from "./types";
 
 export interface CramGroup {
@@ -56,12 +56,12 @@ export function buildCram(): CramResult {
     }
   }
 
-  const notFixed = Object.keys(s.wrongbook).filter((id) => s.wrongbook[id].correctAfterWrong === 0);
+  const notFixed = activeWrongIds().filter((id) => s.wrongbook[id]?.needsCorrection);
   const flagged = Object.values(touched)
     .filter((r) => r.flagged && !s.archivedFlagged.includes(r.questionId))
     .map((r) => r.questionId);
   const neverCorrect = bank.questions
-    .filter((q) => touched[q.id] && touched[q.id].attempts > 0 && touched[q.id].correctCount === 0)
+    .filter((q) => !s.archivedWrong.includes(q.id) && touched[q.id]?.attempts > 0 && touched[q.id].correctCount === 0)
     .map((q) => q.id);
   const once = bank.questions
     .filter((q) => touched[q.id] && touched[q.id].attempts === 1)
