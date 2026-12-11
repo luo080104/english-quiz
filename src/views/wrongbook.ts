@@ -12,7 +12,8 @@ function header(title: string): HTMLElement {
   ]);
 }
 
-export function renderWrongbook({ app }: RouteCtx): void {
+export function renderWrongbook(ctx: RouteCtx): void {
+  const { app } = ctx;
   const s = state();
   const active = activeWrongIds()
     .map((id) => s.wrongbook[id])
@@ -47,7 +48,7 @@ export function renderWrongbook({ app }: RouteCtx): void {
             class: "nav-btn ghost",
             onClick: () => {
               archiveWrong(w.questionId);
-              go("#/wrongbook");
+              renderWrongbook(ctx);
             },
           },
           ["移出错题（已掌握）"]
@@ -91,7 +92,7 @@ export function renderWrongbook({ app }: RouteCtx): void {
                       class: "nav-btn ghost",
                       onClick: () => {
                         unarchiveWrong(q.id);
-                        go("#/wrongbook");
+                        renderWrongbook(ctx);
                       },
                     },
                     ["还是不会"]

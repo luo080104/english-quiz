@@ -11,7 +11,8 @@ function header(title: string): HTMLElement {
   ]);
 }
 
-export function renderFlagged({ app }: RouteCtx): void {
+export function renderFlagged(ctx: RouteCtx): void {
+  const { app } = ctx;
   const list = flaggedQuestionIds()
     .map((id) => byId(id))
     .filter((q): q is Question => !!q);
@@ -36,7 +37,7 @@ export function renderFlagged({ app }: RouteCtx): void {
             class: "nav-btn ghost",
             onClick: () => {
               removeFlag(q.id);
-              go("#/flagged");
+              renderFlagged(ctx);
             },
           },
           ["取消标记"]
@@ -80,7 +81,7 @@ export function renderFlagged({ app }: RouteCtx): void {
                       class: "nav-btn ghost",
                       onClick: () => {
                         unarchiveFlagged(q.id);
-                        go("#/flagged");
+                        renderFlagged(ctx);
                       },
                     },
                     ["还是不会"]

@@ -90,6 +90,7 @@ for (const [label, lastCorrect, lastPracticedAt, expected] of [
 ]) {
   test(`legacy ${label} via import and existing browser storage`, () => {
     const old = app.emptyState();
+    old.bankId = "academic-english-1";
     old.wrongbook[id] = { questionId: id, wrongCount: 2, correctAfterWrong: 1, firstWrongAt: 5, lastWrongAt: 20, mastered: false };
     old.wrongbook.unrelated = null; // A partial entry must not erase the rest of the backup.
     if (lastCorrect !== undefined) {
@@ -125,4 +126,31 @@ test("paper import reopens corrected and archived items without counting repeat 
   assert.deepEqual(groups(), ["notfixed"]);
   const w = app.state().wrongbook[id];
   assert.deepEqual([w.wrongCount, w.correctAfterWrong, app.state().practice.records[id].attempts], [1, 1, 1]);
+});
+
+test("foreign and unidentifiable backups leave saved and in-memory English history intact", () => {
+  answer(false);
+  const original = JSON.stringify(app.state());
+  const stored = mem.get(app.STORAGE_KEY);
+  for (const foreign of [
+    { app: "chem-quiz", state: app.emptyState() },
+    { ...app.emptyState(), bankId: "chem-500" },
+    { app: "english-quiz", state: { ...app.emptyState(), bankId: "chem-250" } },
+    app.emptyState(),
+  ]) {
+    assert.equal(app.importBackup(JSON.stringify(foreign)).ok, false);
+    assert.equal(JSON.stringify(app.state()), original);
+    assert.equal(mem.get(app.STORAGE_KEY), stored);
+  }
+});
+
+test("legacy raw English progress without a bank label survives the next bank load", () => {
+  const old = app.emptyState();
+  old.practice.lastQuestionId = "E1-003";
+  old.practice.lastIndex = 2;
+  assert.ok(app.importBackup(JSON.stringify(old)).ok);
+  app.reloadState();
+  app.switchBank("academic-english-1", 1);
+  assert.equal(app.state().practice.lastQuestionId, "E1-003");
+  assert.equal(app.state().practice.lastIndex, 2);
 });

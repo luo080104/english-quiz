@@ -395,12 +395,29 @@ export function importBackup(text: string): ImportResult {
   try {
     const data = JSON.parse(text);
     const incoming: AppState | undefined = data.state || data;
-    if (!incoming || typeof incoming !== "object" || !incoming.practice) {
+    if (!incoming || !incoming.practice || typeof incoming.practice !== "object" || Array.isArray(incoming.practice)) {
       return { ok: false, message: "文件格式无法识别（缺少 practice 字段）" };
     }
-    cache = {
+    const bankId = "academic-english-1";
+    const bankIds = [data.bankId, incoming.bankId].filter(id => id != null);
+    const ids = [
+      ...Object.keys(incoming.practice.records || {}),
+      ...Object.keys(incoming.wrongbook || {}),
+      ...(incoming.exams || []).flatMap(exam => exam.questionIds || []),
+      ...(incoming.archivedWrong || []),
+      ...(incoming.archivedFlagged || []),
+      ...(incoming.practice.lastQuestionId ? [incoming.practice.lastQuestionId] : []),
+    ];
+    // Unlabelled early exports can still be identified by English question numbers.
+    if ((data.app != null && data.app !== "english-quiz") ||
+        bankIds.some(id => id !== bankId) ||
+        (!data.app && !bankIds.length && !(ids.length && ids.every(id => /^E[1-5]-\d{3}$/.test(id))))) {
+      return { ok: false, message: "无法确认为英语刷题备份，请选择英语站导出的文件。本机记录已保留。" };
+    }
+    const restored: AppState = {
       ...emptyState(),
       ...incoming,
+      bankId,
       practice: { ...emptyState().practice, ...(incoming.practice || {}) },
       wrongbook: restoreWrongbook(incoming),
       exams: incoming.exams || [],
@@ -408,7 +425,8 @@ export function importBackup(text: string): ImportResult {
       archivedWrong: incoming.archivedWrong || [],
       archivedFlagged: incoming.archivedFlagged || [],
     };
-    persist();
+    saveState(restored);
+    cache = restored;
     return { ok: true, message: "导入成功，学习记录已恢复" };
   } catch (e) {
     return { ok: false, message: "导入失败：不是有效的 JSON 备份文件" };

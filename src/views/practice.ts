@@ -152,6 +152,7 @@ function renderPracticeList(
   let submitted = false;
   let correct: boolean | null = null;
   let leaving = false;
+  let nextTimer: number | undefined;
   let lastTapKey: string | null = null;
   let lastTapAt = 0;
 
@@ -261,7 +262,7 @@ function renderPracticeList(
     updateSubmit();
     // 答对自动下一题；答错/待核停在本页显示解析。
     if (correct === true && idx < total - 1) {
-      setTimeout(() => {
+      nextTimer = window.setTimeout(() => {
         if (leaving || !resultBox.isConnected) return;
         step(1);
       }, 900);
@@ -311,6 +312,8 @@ function renderPracticeList(
         {
           class: "nav-btn ghost",
           onClick: () => {
+            window.clearTimeout(nextTimer);
+            lastTapKey = null;
             leaving = false;
             submitted = false;
             correct = null;

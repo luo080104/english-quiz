@@ -108,6 +108,7 @@ function renderExamRunning(app: HTMLElement, examId: string): void {
   const qBox = el("div", { class: "exam-qbox" });
   const cardOverlay = el("div", { class: "overlay hidden" });
   const cardGrid = el("div", { class: "card-grid" });
+  const cardCount = el("div", { class: "muted small" });
   const navEl = el("div", { class: "practice-nav" });
 
   function elapsed(): number {
@@ -190,6 +191,8 @@ function renderExamRunning(app: HTMLElement, examId: string): void {
   }
 
   function renderCardGrid(): void {
+    const answeredCount = qs.filter(q => exam!.answers[q.id]?.length).length;
+    cardCount.textContent = `已答 ${answeredCount} / ${qs.length}，未答 ${qs.length - answeredCount}。绿色=已答，斜纹=未答，蓝色边框=当前题。`;
     cardGrid.replaceChildren();
     qs.forEach((q, i) => {
       const answered = (exam!.answers[q.id] || []).length > 0;
@@ -217,9 +220,7 @@ function renderExamRunning(app: HTMLElement, examId: string): void {
         el("button", { class: "x", onClick: () => cardOverlay.classList.add("hidden") }, ["关闭"]),
       ]),
       cardGrid,
-      el("div", { class: "muted small" }, [
-        `已答 ${qs.filter((q) => (exam!.answers[q.id] || []).length > 0).length} / ${qs.length}，未答 ${qs.filter((q) => !(exam!.answers[q.id] || []).length).length}。绿色=已答，斜纹=未答，蓝色边框=当前题。`,
-      ]),
+      cardCount,
     ])
   );
 
