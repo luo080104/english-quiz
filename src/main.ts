@@ -2,6 +2,7 @@ import "./styles.css";
 import { loadBank, bindBankVersion } from "./bank";
 import { el } from "./ui";
 import { renderHome } from "./views/home";
+import { renderListening } from "./views/listening";
 import { renderPractice, renderDrillWrong, renderDrillFlag, renderDrillExamWrong, renderDrillCram } from "./views/practice";
 import { renderCram } from "./views/cram";
 import { renderExam, renderExamResult } from "./views/exam";
@@ -27,6 +28,7 @@ type View = (ctx: RouteCtx) => void | Promise<void>;
 
 const routes: Array<[RegExp, View]> = [
   [/^$/, (c) => renderHome(c)],
+  [/^listening(?:\/[a-z]+)?$/, renderListening],
   [/^practice(?:\/(\d+))?$/, (c) => renderPractice(c)],
   [/^drill\/wrong\/(\d+)$/, (c) => renderDrillWrong(c)],
   [/^drill\/flag\/(\d+)$/, (c) => renderDrillFlag(c)],
@@ -53,6 +55,7 @@ async function route(): Promise<void> {
   const app = document.getElementById("app") as HTMLElement;
   const parts = currentParts();
   const path = parts.join("/");
+  app.querySelector("video")?.pause();
   for (const [re, view] of routes) {
     if (re.test(path)) {
       await view({ app, parts });
@@ -93,7 +96,7 @@ async function boot(): Promise<void> {
       );
       if (!t) return;
       unlockAudio();
-      sfx("tap");
+      if (currentParts()[0] !== "listening") sfx("tap");
       if (isMusicOn() && currentParts().length === 0) startMusic();
     },
     true

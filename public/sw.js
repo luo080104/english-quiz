@@ -26,9 +26,13 @@ self.addEventListener("activate", event => {
 self.addEventListener("fetch", event => {
   const request = event.request;
   if (request.method !== "GET" || !request.url.startsWith(scope)) return;
+  // Let the browser handle byte-range media requests, including seeks on iOS.
+  if (request.destination === "video" || request.headers.has("range")) return;
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
     const key = request.mode === "navigate" ? new URL("index.html", scope).href : request;
-    return await cache.match(key) || fetch(request);
+    // These are static files from our own build. A module request may carry
+    // a different Origin header than the install-time preload.
+    return await cache.match(key, { ignoreVary: true }) || fetch(request);
   })());
 });

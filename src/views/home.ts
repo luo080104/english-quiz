@@ -130,6 +130,7 @@ export function renderHome({ app }: RouteCtx): void {
           "exam",
           () => go("#/exam")
         ),
+        bigButton("听力练习", "5 段演讲 · 中英字幕 · 逐句重听", "listening", () => go("#/listening")),
       ]),
       progressBlock,
       ...chapterRows,
@@ -163,6 +164,7 @@ function statCard(label: string, value: string, hint: string): HTMLElement {
 }
 
 const ICONS: Record<string, string> = {
+  listening: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 15v-3a9 9 0 0 1 18 0v3"/><rect x="3" y="12" width="5" height="9" rx="2"/><rect x="16" y="12" width="5" height="9" rx="2"/></svg>',
   seq: '<svg viewBox="0 0 16 16" width="24" height="24" fill="currentColor" shape-rendering="crispEdges"><rect x="2" y="3" width="2" height="2"/><rect x="6" y="3" width="8" height="2"/><rect x="2" y="7" width="2" height="2"/><rect x="6" y="7" width="8" height="2"/><rect x="2" y="11" width="2" height="2"/><rect x="6" y="11" width="8" height="2"/></svg>',
   exam: '<svg viewBox="0 0 16 16" width="24" height="24" fill="currentColor" shape-rendering="crispEdges"><rect x="7" y="1" width="2" height="2"/><rect x="3" y="3" width="10" height="1"/><rect x="2" y="4" width="1" height="8"/><rect x="13" y="4" width="1" height="8"/><rect x="3" y="12" width="10" height="1"/><rect x="7" y="5" width="1" height="4"/><rect x="8" y="8" width="3" height="1"/></svg>',
   wrong: '<svg viewBox="0 0 16 16" width="22" height="22" fill="currentColor" shape-rendering="crispEdges"><g transform="rotate(45 8 8)"><rect x="7" y="2" width="2" height="12"/><rect x="2" y="7" width="12" height="2"/></g></svg>',
