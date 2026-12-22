@@ -63,33 +63,78 @@ export function renderListening({ app, parts }: RouteCtx): void {
   video.addEventListener("loadedmetadata", () => error.replaceChildren());
 
   const cues = readCaptions(lesson.captions);
-  const english = video.addTextTrack("subtitles", "English", "en");
-  const bilingual = video.addTextTrack("subtitles", "中英双语", "zh");
-  for (const cue of cues) {
-    english.addCue(new VTTCue(cue.start, cue.end, cue.english));
-    bilingual.addCue(new VTTCue(cue.start, cue.end, cue.english + "\n" + cue.chinese));
+  const englishLine = el("div", { lang: "en" });
+  const chineseLine = el("div", { lang: "zh-CN" });
+  const caption = el("div", { class: "listening-caption" }, [englishLine, chineseLine]);
+
+  // Keep the previous sentence readable through pauses, even while seeking.
+  function currentIndex() {
+    const next = cues.findIndex(cue => cue.start > video.currentTime + 0.001);
+    return next < 0 ? cues.length - 1 : Math.max(0, next - 1);
+  }
+  let displayed = -1;
+  function updateCaption() {
+    const index = currentIndex();
+    if (index === displayed) return;
+    displayed = index;
+    englishLine.textContent = cues[index].english;
+    chineseLine.textContent = cues[index].chinese;
+  }
+  for (const event of ["timeupdate", "seeking", "seeked", "loadedmetadata", "pause"]) {
+    video.addEventListener(event, updateCaption);
+  }
+  updateCaption();
+
+  // Native fullscreen hides the page. Inline playback works without text-track support.
+  const tracks: TextTrack[] = [];
+  if (typeof video.addTextTrack === "function" && typeof VTTCue === "function") {
+    try {
+      const english = video.addTextTrack("subtitles", "English", "en");
+      const bilingual = video.addTextTrack("subtitles", "中英双语", "zh");
+      tracks.push(bilingual, english);
+      cues.forEach((cue, index) => {
+        const end = cues[index + 1]?.start ?? cue.end;
+        english.addCue(new VTTCue(cue.start, end, cue.english));
+        bilingual.addCue(new VTTCue(cue.start, end, cue.english + "\n" + cue.chinese));
+      });
+      bilingual.addEventListener("cuechange", updateCaption);
+    } catch {
+      // Some mobile players expose the API but reject script-created cues.
+      tracks.length = 0;
+    }
   }
   const modes = ["双语", "英文", "关闭字幕"];
-  const tracks = [bilingual, english];
+  let mode = 0;
+  let fullscreen = false;
   const modeButtons = modes.map((name, index) => el("button", {
     class: "nav-btn", onClick: () => setMode(index),
   }, [name]));
-  function reflectMode() {
-    const active = tracks.findIndex(track => track.mode === "showing");
-    modeButtons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === (active < 0 ? 2 : active))));
+  function syncTracks() {
+    tracks.forEach((track, i) => {
+      if (fullscreen && mode === i) track.mode = "showing";
+      else track.mode = !fullscreen && mode !== 2 && i === 0 ? "hidden" : "disabled";
+    });
   }
   function setMode(index: number) {
-    tracks.forEach((track, i) => { track.mode = i === index ? "showing" : "disabled"; });
-    reflectMode();
+    mode = index;
+    caption.hidden = mode === 2;
+    chineseLine.hidden = mode !== 0;
+    modeButtons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === mode)));
+    syncTracks();
   }
-  video.textTracks.addEventListener("change", reflectMode);
+  function setFullscreen(active: boolean) {
+    fullscreen = active;
+    syncTracks();
+  }
+  video.addEventListener("fullscreenchange", () => setFullscreen(document.fullscreenElement === video));
+  video.addEventListener("webkitbeginfullscreen", () => setFullscreen(true));
+  video.addEventListener("webkitendfullscreen", () => setFullscreen(false));
   setMode(0);
 
   function seek(offset: number) {
-    const next = cues.findIndex(cue => cue.start > video.currentTime + 0.04);
-    const current = next < 0 ? cues.length - 1 : Math.max(0, next - 1);
-    const index = Math.max(0, Math.min(cues.length - 1, current + offset));
+    const index = Math.max(0, Math.min(cues.length - 1, currentIndex() + offset));
     video.currentTime = cues[index].start;
+    updateCaption();
     void video.play().catch(() => { /* Native play remains available if autoplay is blocked. */ });
   }
   const speed = el("select", { class: "nav-btn", "aria-label": "播放速度" },
@@ -99,7 +144,7 @@ export function renderListening({ app, parts }: RouteCtx): void {
   app.replaceChildren(header(true), el("div", { class: "page listening-player" }, [
     el("h1", {}, [lesson.title]),
     el("p", { class: "muted small" }, [`${lesson.speaker} · ${lesson.duration}`]),
-    video, error,
+    video, caption, error,
     el("div", { class: "listen-controls" }, [...modeButtons, speed]),
     el("div", { class: "listen-controls" }, [
       el("button", { class: "nav-btn", onClick: () => seek(-1) }, ["上一句"]),

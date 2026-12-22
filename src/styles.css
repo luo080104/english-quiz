@@ -303,6 +303,25 @@ h2 {
   background: rgba(0, 0, 0, .82);
   color: white;
 }
+.listening-caption {
+  min-height: 126px;
+  align-content: center;
+  padding: 12px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--neon);
+  text-align: center;
+  font: 600 18px/1.4 system-ui, sans-serif;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.listening-caption [lang="zh-CN"] {
+  margin-top: 6px;
+  color: var(--neon);
+  font-size: 16px;
+  font-weight: 500;
+}
 .listen-controls {
   display: flex;
   gap: 6px;
