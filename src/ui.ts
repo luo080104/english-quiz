@@ -127,6 +127,24 @@ export function clear(node: HTMLElement): void {
   node.replaceChildren();
 }
 
+/** Only two consecutive taps on the same option within this question can confirm. */
+export function createOptionTaps() {
+  let previous: string | undefined;
+  let lastAt = 0;
+  return {
+    reset() {
+      previous = undefined;
+    },
+    isDoubleTap(key: string): boolean {
+      const now = performance.now();
+      const confirmed = previous === key && now - lastAt <= 400;
+      previous = confirmed ? undefined : key;
+      lastAt = now;
+      return confirmed;
+    },
+  };
+}
+
 export function go(hash: string): void {
   location.hash = hash;
 }

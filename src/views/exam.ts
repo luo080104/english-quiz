@@ -1,6 +1,6 @@
 import { getBank, byId, scorableQuestions } from "../bank";
 import { state, persist, uid, sampleIds, nowMs, reloadState } from "../store";
-import { el, go, rich, richBlock, richStem, optionContent, studyBlock, fmtDuration, fmtDateTime, sameSet } from "../ui";
+import { el, go, rich, richBlock, richStem, createOptionTaps, optionContent, studyBlock, fmtDuration, fmtDateTime, sameSet } from "../ui";
 import { statusLabel, type Question } from "../types";
 import type { RouteCtx, } from "../main";
 
@@ -129,12 +129,22 @@ function renderExamRunning(app: HTMLElement, examId: string): void {
     persist();
   }
 
+  const taps = createOptionTaps();
+
   function toggle(qid: string, key: string, type: string): void {
     const cur = new Set(exam!.answers[qid] || []);
     if (type === "multiple") {
       if (cur.has(key)) cur.delete(key);
       else cur.add(key);
     } else {
+      if (taps.isDoubleTap(key) && cur.has(key)) {
+        if (cursor < qs.length - 1) {
+          cursor++;
+          renderQuestion();
+          window.scrollTo(0, 0);
+        }
+        return;
+      }
       cur.clear();
       cur.add(key);
     }
@@ -153,6 +163,7 @@ function renderExamRunning(app: HTMLElement, examId: string): void {
   }
 
   function renderQuestion(): void {
+    taps.reset();
     const q = qs[cursor];
     exam!.cursor = cursor;
     persist();
@@ -178,6 +189,13 @@ function renderExamRunning(app: HTMLElement, examId: string): void {
       el("div", { class: "stem" }, [richStem(q.stem, q.stemImages)]),
       opts
     );
+    if (q.type === "single") {
+      qBox.append(el("div", { class: "muted small tap-hint" }, [
+        cursor === qs.length - 1
+          ? "最后一题 · 选项自动保存，请手动交卷"
+          : "点一次保存，0.4 秒内双击同一选项进入下一题",
+      ]));
+    }
     renderNav();
     renderCardGrid();
   }
