@@ -59,6 +59,32 @@ class DoubleTap(unittest.TestCase):
         self.question(2)
         self.assertEqual(self.state()["practice"]["records"][qid], before["practice"]["records"][qid])
 
+    def test_independent_papers(self):
+        p = self.p
+        p.on("dialog", lambda d: d.accept())
+        # A fixed Math.random must not force the same exam every time.
+        p.add_init_script("Math.random = () => 0.25")
+        papers = []
+        for _ in range(3):
+            p.goto(BASE + "#/exam")
+            p.get_by_role("button", name="开始").first.tap()
+            self.question(1)
+            ids = self.state()["exams"][-1]["questionIds"]
+            self.assertEqual(len(ids), 60)
+            self.assertEqual(len(set(ids)), len(ids))
+            self.assertNotIn(ids, papers)
+            papers.append(ids)
+            self.options.first.tap()
+            p.reload()
+            self.question(1)
+            saved = self.state()["exams"][-1]
+            self.assertEqual(saved["questionIds"], ids)
+            self.assertIn(ids[0], saved["answers"])
+            p.get_by_text("交卷", exact=True).tap()
+            expect(p.locator(".score-num")).to_be_visible()
+            self.assertNotIn("undefined", p.locator("body").inner_text())
+        self.assertEqual([e["questionIds"] for e in self.state()["exams"]], papers)
+
     def test_exam(self, path="#/exam"):
         self.p.goto(BASE + path)
         self.p.get_by_role("button", name="开始").first.tap()

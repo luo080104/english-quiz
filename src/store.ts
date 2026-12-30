@@ -31,7 +31,7 @@ export interface WrongbookEntry {
 
 export interface ExamRecord {
   id: string;
-  seed: number;
+  seed?: number; // Older papers also stored their shuffle seed.
   bankVersion: number;
   bankId: string;
   questionIds: string[];
@@ -173,29 +173,6 @@ export function reloadState(): AppState {
 
 export function uid(prefix = "id"): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
-}
-
-/** Deterministic PRNG (mulberry32) so a saved seed reproduces the same paper. */
-export function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return function () {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** Sample n ids without replacement, deterministically from seed. */
-export function sampleIds(ids: string[], n: number, seed: number): string[] {
-  const pool = ids.slice();
-  const rand = mulberry32(seed);
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  return pool.slice(0, Math.min(n, pool.length));
 }
 
 export function nowMs(): number {

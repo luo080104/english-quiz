@@ -5,7 +5,7 @@ import { build } from "esbuild";
 // Bundle the same TS modules as the app, including Vite's base URL substitution.
 const bundle = await build({
   stdin: {
-    contents: 'export * from "./src/store"; export { buildCram } from "./src/cram"; export { loadBank } from "./src/bank";',
+    contents: 'export * from "./src/store"; export { drawExam } from "./src/examDraw"; export { buildCram } from "./src/cram"; export { loadBank } from "./src/bank";',
     resolveDir: process.cwd(),
   },
   bundle: true, format: "esm", write: false,
@@ -153,4 +153,22 @@ test("legacy raw English progress without a bank label survives the next bank lo
   app.switchBank("academic-english-1", 1);
   assert.equal(app.state().practice.lastQuestionId, "E1-003");
   assert.equal(app.state().practice.lastIndex, 2);
+});
+
+test("exam draw reaches every ordered pair and rejects the incomplete range", () => {
+  const pool = ["a", "b", "c"];
+  const pairs = new Set();
+  for (let first = 0; first < 3; first++) {
+    for (let second = 0; second < 2; second++) {
+      const pair = app.drawExam(pool, 2, words => words.set([first, second]));
+      assert.notEqual(pair[0], pair[1]);
+      pairs.add(pair.join(""));
+    }
+  }
+  assert.equal(pairs.size, 6);
+  const batches = [[0xffffffff, 2], [1, 0]];
+  assert.deepEqual(app.drawExam(pool, 2, words => words.set(batches.shift())), ["c", "a"]);
+  assert.deepEqual(pool, ["a", "b", "c"]);
+  assert.deepEqual(app.drawExam([], 60), []);
+  assert.deepEqual(new Set(app.drawExam(["a", "a", "b"], 60)), new Set(["a", "b"]));
 });

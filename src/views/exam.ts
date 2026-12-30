@@ -1,5 +1,6 @@
+import { drawExam } from "../examDraw";
 import { getBank, byId, scorableQuestions } from "../bank";
-import { state, persist, uid, sampleIds, nowMs, reloadState } from "../store";
+import { state, persist, uid, nowMs, reloadState } from "../store";
 import { el, go, rich, richBlock, richStem, createOptionTaps, optionContent, studyBlock, fmtDuration, fmtDateTime, sameSet } from "../ui";
 import { statusLabel, type Question } from "../types";
 import type { RouteCtx, } from "../main";
@@ -55,7 +56,7 @@ function renderExamStart(app: HTMLElement): void {
         {
           class: "primary-btn",
           disabled: size === 0,
-          onClick: () => startExam(),
+          onClick: () => startExam(app),
         },
         [size === 0 ? "没有可判分的题目" : `开始模拟（${size} 题）`]
       ),
@@ -63,15 +64,15 @@ function renderExamStart(app: HTMLElement): void {
   );
 }
 
-function startExam(): void {
-  const s = state();
+function startExam(app: HTMLElement): void {
+  const s = reloadState();
+  const existing = activeExam();
+  if (existing) return renderExamRunning(app, existing.id);
   const pool = scorableQuestions().map((q) => q.id);
-  const seed = (Math.random() * 2 ** 31) >>> 0;
-  const ids = sampleIds(pool, 60, seed);
+  const ids = drawExam(pool, 60);
   const bank = getBank();
   const rec = {
     id: uid("exam"),
-    seed,
     bankVersion: bank.meta.version,
     bankId: bank.meta.bankId,
     questionIds: ids,
@@ -253,7 +254,7 @@ function renderExamRunning(app: HTMLElement, examId: string): void {
       navEl,
       el("button", { class: "primary-btn submit-exam", onClick: submit }, ["交卷"]),
       el("div", { class: "muted small" }, [
-        `本卷题库版本 v${exam.bankVersion} · 种子 ${exam.seed} · 开考 ${fmtDateTime(exam.startedAt)}`,
+        `本卷题库版本 v${exam.bankVersion}${exam.seed == null ? "" : ` · 种子 ${exam.seed}`} · 开考 ${fmtDateTime(exam.startedAt)}`,
       ]),
       cardOverlay,
     ])
@@ -325,7 +326,7 @@ export function renderExamResult({ app, parts }: RouteCtx): void {
       el("div", { class: "score-card" }, [
         el("div", { class: "score-num" }, [`${exam.correctCount ?? 0} / ${exam.total}`]),
         el("div", { class: "muted" }, [`用时 ${fmtDuration(exam.elapsedMs)} · ${fmtDateTime(exam.submittedAt)}`]),
-        el("div", { class: "muted small" }, [`题库版本 v${exam.bankVersion} · 种子 ${exam.seed}`]),
+        el("div", { class: "muted small" }, [`题库版本 v${exam.bankVersion}${exam.seed == null ? "" : ` · 种子 ${exam.seed}`}`]),
       ]),
       bankChanged
         ? el("div", { class: "banner warn" }, [
